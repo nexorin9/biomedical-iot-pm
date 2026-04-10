@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>设备详情 - 医疗设备IoT预测性维护预警系统</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <style>
+    /* 设备详情页特有样式 */
+    .detail-header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--primary-color);
+      text-decoration: none;
+      font-size: 14px;
+      padding: 8px 12px;
+      border-radius: 4px;
+      transition: background-color 0.2s;
+    }
+
+    .back-link:hover {
+      background-color: var(--info-bg);
+    }
+
+    .device-title {
+      font-size: 24px;
+      font-weight: 600;
+    }
+
+    /* 基本信息卡片 */
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .info-card {
+      background: var(--card-bg);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      padding: 16px;
+    }
+
+    .info-card .info-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .info-card .info-value {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .info-card .info-value.large {
+      font-size: 24px;
+    }
+
+    /* 状态徽章 */
+    .state-badge {
+      display: inline-block;
+      padding: 6px 16px;
+      border-radius: 20px;
+      font-size: 14px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .state-badge.normal {
+      background-color: var(--success-bg);
+      color: var(--success-color);
+      border: 2px solid var(--success-color);
+    }
+
+    .state-badge.warning {
+      background-color: var(--warning-bg);
+      color: var(--warning-color);
+      border: 2px solid var(--warning-color);
+    }
+
+    .state-badge.critical {
+      background-color: var(--critical-bg);
+      color: var(--critical-color);
+      border: 2px solid var(--critical-color);
+    }
+
+    .state-badge.unknown {
+      background-color: var(--bg-color);
+      color: var(--text-secondary);
+      border: 2px solid var(--border-color);
+    }
+
+    /* 时间范围选择器 */
+    .time-range-selector {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .time-range-btn {
+      padding: 6px 16px;
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      background: var(--card-bg);
+      color: var(--text-secondary);
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .time-range-btn:hover {
+      border-color: var(--primary-color);
+      color: var(--primary-color);
+    }
+
+    .time-range-btn.active {
+      background: var(--primary-color);
+      border-color: var(--primary-color);
+      color: white;
+    }
+
+    /* 传感器图表 */
+    .sensor-chart-container {
+      background: var(--card-bg);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+
+    .chart-title {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* 告警和工单表格 */
+    .table-section {
+      background: var(--card-bg);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .section-title {
+      font-size: 16px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pagination {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .pagination button {
+      padding: 4px 12px;
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      background: var(--card-bg);
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    .pagination button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .pagination span {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    /* 诊断摘要 */
+    .diagnosis-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .diagnosis-card {
+      background: var(--card-bg);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      padding: 20px;
+      border-left: 4px solid var(--primary-color);
+    }
+
+    .diagnosis-card.critical {
+      border-left-color: var(--critical-color);
+    }
+
+    .diagnosis-card.warning {
+      border-left-color: var(--warning-color);
+    }
+
+    .diagnosis-card .card-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+    }
+
+    .diagnosis-card .card-value {
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .diagnosis-card .card-value.large {
+      font-size: 28px;
+    }
+
+    .degradation-stage {
+      display: inline-block;
+      padding: 8px 20px;
+      border-radius: 4px;
+      font-size: 14px;
+      font-weight: 600;
+      background: var(--info-bg);
+      color: var(--primary-color);
+    }
+
+    .degradation-stage.warning {
+      background: var(--warning-bg);
+      color: var(--warning-color);
+    }
+
+    .degradation-stage.critical {
+      background: var(--critical-bg);
+      color: var(--critical-color);
+    }
+
+    /* 告警指标列表 */
+    .anomaly-list {
+      margin-top: 12px;
+    }
+
+    .anomaly-item {
+      display: flex;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border-color);
+      gap: 12px;
+    }
+
+    .anomaly-item:last-child {
+      border-bottom: none;
+    }
+
+    /* 风险进度条 */
+    .risk-bar {
+      height: 8px;
+      background: var(--border-color);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+
+    .risk-bar-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.3s ease;
+    }
+
+    .risk-bar-fill.high {
+      background: var(--critical-color);
+    }
+
+    .risk-bar-fill.medium {
+      background: var(--warning-color);
+    }
+
+    .risk-bar-fill.low {
+      background: var(--success-color);
+    }
+
+    /* 加载遮罩 */
+    .page-loading {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(255, 255, 255, 0.9);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+    }
+
+    .page-loading .loading-content {
+      text-align: center;
+    }
+
+    .page-loading .loading-spinner {
+      width: 48px;
+      height: 48px;
+      border: 4px solid var(--border-color);
+      border-top-color: var(--primary-color);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 16px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <!-- 顶部导航栏 -->
+  <nav class="navbar">
+    <div class="navbar-content">
+      <a href="/" class="navbar-brand">
+        <span class="navbar-brand-icon">🏥</span>
+        <span>医疗设备IoT预测性维护系统</span>
+      </a>
+      <div class="navbar-links">
+        <a href="/" class="nav-link">Dashboard</a>
+        <a href="/alerts" class="nav-link">告警管理</a>
+        <a href="/recommendations" class="nav-link">维护建议</a>
+        <a href="/devices" class="nav-link">设备列表</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- 页面加载遮罩 -->
+  <div id="page-loading" class="page-loading">
+    <div class="loading-content">
+      <div class="loading-spinner"></div>
+      <div>加载设备数据中...</div>
+    </div>
+  </div>
+
+  <!-- 主容器 -->
+  <div class="container" id="main-content" style="display: none;">
+    <!-- 返回链接和标题 -->
+    <div class="detail-header">
+      <a href="/" class="back-link">← 返回总览</a>
+      <h1 class="device-title" id="page-device-id">设备详情</h1>
+      <span id="page-state-badge" class="state-badge unknown">加载中</span>
+    </div>
+
+    <!-- 错误提示 -->
+    <div id="error-banner" class="error-banner" style="display: none;">
+      <span id="error-message"></span>
+    </div>
+
+    <!-- 诊断摘要卡片 -->
+    <div class="diagnosis-grid" id="diagnosis-grid">
+      <div class="diagnosis-card" id="card-failure-prob">
+        <div class="card-label">故障概率</div>
+        <div class="card-value large" id="failure-prob">--</div>
+        <div class="risk-bar"><div class="risk-bar-fill" id="failure-prob-bar" style="width: 0%"></div></div>
+      </div>
+      <div class="diagnosis-card" id="card-priority">
+        <div class="card-label">优先级评分</div>
+        <div class="card-value large" id="priority-score">--</div>
+        <div class="risk-bar"><div class="risk-bar-fill" id="priority-bar" style="width: 0%"></div></div>
+      </div>
+      <div class="diagnosis-card" id="card-stage">
+        <div class="card-label">衰退阶段</div>
+        <div class="degradation-stage" id="degradation-stage">--</div>
+      </div>
+      <div class="diagnosis-card" id="card-horizon">
+        <div class="card-label">预计故障时间</div>
+        <div class="card-value" id="failure-horizon">--</div>
+      </div>
+    </div>
+
+    <!-- 基本信息卡片 -->
+    <div class="info-grid" id="info-grid">
+      <div class="info-card">
+        <div class="info-label">设备类型</div>
+        <div class="info-value" id="info-type">--</div>
+      </div>
+      <div class="info-card">
+        <div class="info-label">型号</div>
+        <div class="info-value" id="info-model">--</div>
+      </div>
+      <div class="info-card">
+        <div class="info-label">所属科室</div>
+        <div class="info-value" id="info-dept">--</div>
+      </div>
+      <div class="info-card">
+        <div class="info-label">采购日期</div>
+        <div class="info-value" id="info-purchase">--</div>
+      </div>
+      <div class="info-card">
+        <div class="info-label">维保周期</div>
+        <div class="info-value" id="info-maintenance-cycle">--</div>
+      </div>
+      <div class="info-card">
+        <div class="info-label">当前状态</div>
+        <div class="info-value" id="info-status">--</div>
+      </div>
+    </div>
+
+    <!-- 传感器时序图表 -->
+    <div class="sensor-chart-container">
+      <div class="chart-title">📈 传感器时序数据</div>
+      <div class="time-range-selector">
+        <button class="time-range-btn" data-hours="24">24小时</button>
+        <button class="time-range-btn active" data-hours="168">7天</button>
+        <button class="time-range-btn" data-hours="720">30天</button>
+      </div>
+      <div class="chart-container" style="height: 350px;">
+        <canvas id="sensorChart"></canvas>
+      </div>
+    </div>
+
+    <!-- 异常指标 -->
+    <div class="table-section" id="anomaly-section" style="display: none;">
+      <div class="section-header">
+        <div class="section-title">🚨 异常指标 (近7天)</div>
+      </div>
+      <div class="anomaly-list" id="anomaly-list">
+        <!-- 动态填充 -->
+      </div>
+    </div>
+
+    <!-- 告警历史 -->
+    <div class="table-section">
+      <div class="section-header">
+        <div class="section-title">📋 告警历史</div>
+        <div class="pagination" id="alert-pagination">
+          <button id="alert-prev" disabled>上一页</button>
+          <span id="alert-page-info">第 1 页</span>
+          <button id="alert-next" disabled>下一页</button>
+        </div>
+      </div>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>时间</th>
+            <th>传感器</th>
+            <th>严重等级</th>
+            <th>超标幅度</th>
+            <th>事件数</th>
+          </tr>
+        </thead>
+        <tbody id="alert-table-body">
+          <tr><td colspan="5" class="loading">加载中...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 工单历史 -->
+    <div class="table-section">
+      <div class="section-header">
+        <div class="section-title">🔧 维修工单</div>
+        <div class="pagination" id="workorder-pagination">
+          <button id="workorder-prev" disabled>上一页</button>
+          <span id="workorder-page-info">第 1 页</span>
+          <button id="workorder-next" disabled>下一页</button>
+        </div>
+      </div>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>工单ID</th>
+            <th>类型</th>
+            <th>创建时间</th>
+            <th>完成时间</th>
+            <th>结果</th>
+            <th>维修人员</th>
+          </tr>
+        </thead>
+        <tbody id="workorder-table-body">
+          <tr><td colspan="6" class="loading">加载中...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    // 全局变量
+    let sensorChart = null;
+    let currentDeviceId = null;
+    let currentTimeRange = 168; // 默认7天
+    let alertPage = 1;
+    let workorderPage = 1;
+    const pageSize = 10;
+    let currentAlerts = []; // 保存当前告警数据用于图表标注
+
+    const API_BASE = window.location.origin;
+
+    // 工具函数
+    function formatTime(isoString) {
+      if (!isoString) return '--';
+      try {
+        const date = new Date(isoString);
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        const hours = String(date.getHours()).padStart(2, '0');
+        const mins = String(date.getMinutes()).padStart(2, '0');
+        return `${month}-${day} ${hours}:${mins}`;
+      } catch (e) {
+        return isoString;
+      }
+    }
+
+    function formatDate(isoString) {
+      if (!isoString) return '--';
+      try {
+        const date = new Date(isoString);
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+      } catch (e) {
+        return isoString;
+      }
+    }
+
+    function formatPercent(value) {
+      if (value === null || value === undefined) return '--';
+      return `${(value * 100).toFixed(1)}%`;
+    }
+
+    function getStateClass(state) {
+      if (!state) return 'unknown';
+      const s = state.toLowerCase();
+      if (s === 'normal' || s === 'low') return 'normal';
+      if (s === 'warning' || s === 'medium') return 'warning';
+      if (s === 'critical' || s === 'high' || s === 'fault') return 'critical';
+      return 'unknown';
+    }
+
+    function getRiskClass(score) {
+      if (score >= 70) return 'high';
+      if (score >= 40) return 'medium';
+      return 'low';
+    }
+
+    function showError(message) {
+      document.getElementById('error-banner').style.display = 'block';
+      document.getElementById('error-message').textContent = message;
+    }
+
+    function hideError() {
+      document.getElementById('error-banner').style.display = 'none';
+    }
+
+    // 获取URL参数
+    function getUrlParam(name) {
+      const params = new URLSearchParams(window.location.search);
+      return params.get(name);
+    }
+
+    // API请求
+    async function fetchAPI(url) {
+      try {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        if (data.error) throw new Error(data.error);
+        return data.data;
+      } catch (e) {
+        console.error('API请求失败:', url, e);
+        throw e;
+      }
+    }
+
+    async function fetchDeviceDetail(deviceId) {
+      return fetchAPI(`${API_BASE}/api/device/${deviceId}`);
+    }
+
+    async function fetchDeviceFeatures(deviceId, hours) {
+      const end = new Date();
+      const start = new Date(end - hours * 60 * 60 * 1000);
+      const startStr = start.toISOString();
+      const endStr = end.toISOString();
+      return fetchAPI(`${API_BASE}/api/device/${deviceId}/features?start=${startStr}&end=${endStr}`);
+    }
+
+    async function fetchAlerts(deviceId, hours = 168) {
+      return fetchAPI(`${API_BASE}/api/alerts?device_id=${deviceId}&hours=${hours}`);
+    }
+
+    async function fetchDiagnosis(deviceId) {
+      return fetchAPI(`${API_BASE}/api/device/${deviceId}/diagnose`);
+    }
+
+    // 渲染诊断卡片
+    function renderDiagnosis(diagnosis) {
+      // 故障概率
+      const failureProb = diagnosis.failure_probability || 0;
+      document.getElementById('failure-prob').textContent = formatPercent(failureProb);
+      const probBar = document.getElementById('failure-prob-bar');
+      probBar.style.width = `${failureProb * 100}%`;
+      probBar.className = `risk-bar-fill ${getRiskClass(failureProb * 100)}`;
+
+      // 优先级评分
+      const priorityScore = diagnosis.priority_score || 0;
+      document.getElementById('priority-score').textContent = Math.round(priorityScore);
+      const priorityBar = document.getElementById('priority-bar');
+      priorityBar.style.width = `${priorityScore}%`;
+      priorityBar.className = `risk-bar-fill ${getRiskClass(priorityScore)}`;
+
+      // 衰退阶段
+      const stage = diagnosis.degradation_stage || '--';
+      const stageEl = document.getElementById('degradation-stage');
+      stageEl.textContent = stage;
+      stageEl.className = 'degradation-stage';
+      if (stage.includes('中度') || stage.includes('轻度')) {
+        stageEl.classList.add('warning');
+      } else if (stage.includes('严重')) {
+        stageEl.classList.add('critical');
+      }
+
+      // 预计故障时间
+      document.getElementById('failure-horizon').textContent = diagnosis.failure_horizon_estimate || '--';
+
+      // 异常指标
+      const anomalySection = document.getElementById('anomaly-section');
+      const anomalyList = document.getElementById('anomaly-list');
+      const anomalies = diagnosis.anomaly_indicators || [];
+
+      if (anomalies.length > 0) {
+        anomalySection.style.display = 'block';
+        let html = '';
+        for (const a of anomalies) {
+          html += `
+            <div class="anomaly-item">
+              <span class="alert-severity-badge ${a.severity}">${a.severity}</span>
+              <span style="flex: 1;">${a.sensor || '--'}</span>
+              <span style="color: var(--text-secondary); font-size: 13px;">${formatTime(a.start_time)}</span>
+              <span style="color: var(--critical-color); font-weight: 600;">${formatPercent(a.excess_ratio)}</span>
+            </div>
+          `;
+        }
+        anomalyList.innerHTML = html;
+      } else {
+        anomalySection.style.display = 'none';
+      }
+    }
+
+    // 渲染基本信息
+    function renderBasicInfo(device) {
+      document.getElementById('page-device-id').textContent = device.device_id || '--';
+      document.getElementById('info-type').textContent = device.device_type || '--';
+      document.getElementById('info-model').textContent = device.model || '--';
+      document.getElementById('info-dept').textContent = device.dept || '--';
+      document.getElementById('info-purchase').textContent = formatDate(device.purchase_date);
+      document.getElementById('info-maintenance-cycle').textContent = device.maintenance_cycle_days
+        ? `${device.maintenance_cycle_days} 天`
+        : '--';
+      document.getElementById('info-status').textContent = device.status || '--';
+
+      // 状态徽章
+      const stateBadge = document.getElementById('page-state-badge');
+      const stateClass = getStateClass(device.current_state);
+      stateBadge.className = `state-badge ${stateClass}`;
+      stateBadge.textContent = device.current_state || '未知';
+    }
+
+    // 渲染传感器图表
+    function renderSensorChart(featuresData) {
+      const ctx = document.getElementById('sensorChart').getContext('2d');
+
+      if (!featuresData || featuresData.length === 0) {
+        // 无数据时显示空状态
+        if (sensorChart) {
+          sensorChart.destroy();
+        }
+        sensorChart = null;
+        return;
+      }
+
+      // 按时间排序
+      const sorted = [...featuresData].sort((a, b) => {
+        const timeA = new Date(a.timestamp || 0).getTime();
+        const timeB = new Date(b.timestamp || 0).getTime();
+        return timeA - timeB;
+      });
+
+      const labels = sorted.map(f => formatTime(f.timestamp));
+
+      // 提取各传感器数据
+      const temperatureData = sorted.map(f => f.temperature_mean ?? null);
+      const pressureData = sorted.map(f => f.pressure_mean ?? null);
+      const powerData = sorted.map(f => f.power_draw_mean ?? null);
+      const vibrationData = sorted.map(f => f.vibration_mean ?? null);
+
+      // 构建异常事件时间戳集合（用于在图表上标注）
+      const anomalyTimeMap = {};
+      if (currentAlerts && currentAlerts.length > 0) {
+        currentAlerts.forEach(alert => {
+          if (alert.start_time) {
+            const key = formatTime(alert.start_time);
+            if (!anomalyTimeMap[key]) {
+              anomalyTimeMap[key] = [];
+            }
+            anomalyTimeMap[key].push(alert);
+          }
+        });
+      }
+
+      const datasets = [
+        {
+          label: '温度 (°C)',
+          data: temperatureData,
+          borderColor: '#e53935',
+          backgroundColor: 'rgba(229, 57, 53, 0.1)',
+          borderWidth: 2,
+          pointRadius: sorted.length > 100 ? 0 : 3,
+          pointHoverRadius: 5,
+          tension: 0.3,
+          yAxisID: 'y'
+        },
+        {
+          label: '压力 (kPa)',
+          data: pressureData,
+          borderColor: '#1e88e5',
+          backgroundColor: 'rgba(30, 136, 229, 0.1)',
+          borderWidth: 2,
+          pointRadius: sorted.length > 100 ? 0 : 3,
+          pointHoverRadius: 5,
+          tension: 0.3,
+          yAxisID: 'y1'
+        },
+        {
+          label: '功率 (W)',
+          data: powerData,
+          borderColor: '#43a047',
+          backgroundColor: 'rgba(67, 160, 71, 0.1)',
+          borderWidth: 2,
+          pointRadius: sorted.length > 100 ? 0 : 3,
+          pointHoverRadius: 5,
+          tension: 0.3,
+          yAxisID: 'y2'
+        },
+        {
+          label: '振动 (mm/s)',
+          data: vibrationData,
+          borderColor: '#fb8c00',
+          backgroundColor: 'rgba(251, 140, 0, 0.1)',
+          borderWidth: 2,
+          pointRadius: sorted.length > 100 ? 0 : 3,
+          pointHoverRadius: 5,
+          tension: 0.3,
+          yAxisID: 'y3'
+        }
+      ];
+
+      // 添加异常事件标注（红线垂直线）
+      if (Object.keys(anomalyTimeMap).length > 0) {
+        // 为每个有数据的标签检查是否是异常点
+        const annotationData = labels.map((label, idx) => {
+          if (anomalyTimeMap[label]) {
+            // 找到该时间点对应的数据值（使用温度数据作为标注的Y值参考）
+            return temperatureData[idx] ?? 40;
+          }
+          return null;
+        });
+
+        datasets.push({
+          label: '异常事件',
+          data: annotationData,
+          borderColor: 'rgba(229, 57, 53, 0.8)',
+          backgroundColor: 'rgba(229, 57, 53, 0.8)',
+          borderWidth: 2,
+          pointRadius: annotationData.map(v => v !== null ? 6 : 0),
+          pointHoverRadius: 8,
+          pointStyle: 'rectRot',
+          showLine: false,
+          yAxisID: 'y'
+        });
+      }
+
+      const chartOptions = {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: {
+          mode: 'index',
+          intersect: false,
+        },
+        plugins: {
+          legend: {
+            position: 'top',
+            labels: {
+              padding: 15,
+              font: { size: 12, family: "'Microsoft YaHei', sans-serif" },
+              usePointStyle: true,
+              pointStyle: 'circle'
+            }
+          },
+          tooltip: {
+            backgroundColor: 'rgba(33, 33, 33, 0.9)',
+            titleFont: { size: 13 },
+            bodyFont: { size: 12 },
+            padding: 12,
+            cornerRadius: 6,
+            callbacks: {
+              title: function(context) {
+                return context[0].label;
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            ticks: {
+              maxTicksLimit: 10,
+              font: { size: 11 }
+            },
+            grid: { display: false }
+          },
+          y: {
+            type: 'linear',
+            display: true,
+            position: 'left',
+            title: { display: true, text: '温度 (°C)', font: { size: 11 } },
+            grid: { color: 'rgba(0,0,0,0.05)' }
+          },
+          y1: {
+            type: 'linear',
+            display: true,
+            position: 'right',
+            title: { display: true, text: '压力 (kPa)', font: { size: 11 } },
+            grid: { display: false }
+          },
+          y2: {
+            type: 'linear',
+            display: false,
+            grid: { display: false }
+          },
+          y3: {
+            type: 'linear',
+            display: false,
+            grid: { display: false }
+          }
+        }
+      };
+
+      if (sensorChart) {
+        sensorChart.data.labels = labels;
+        sensorChart.data.datasets = datasets;
+        sensorChart.update('none');
+      } else {
+        sensorChart = new Chart(ctx, {
+          type: 'line',
+          data: { labels, datasets },
+          options: chartOptions
+        });
+      }
+    }
+
+    // 渲染告警表格
+    function renderAlertTable(alerts) {
+      const tbody = document.getElementById('alert-table-body');
+      const prevBtn = document.getElementById('alert-prev');
+      const nextBtn = document.getElementById('alert-next');
+      const pageInfo = document.getElementById('alert-page-info');
+
+      if (!alerts || alerts.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-secondary);">暂无告警记录</td></tr>';
+        prevBtn.disabled = true;
+        nextBtn.disabled = true;
+        pageInfo.textContent = '第 1 页 / 共 1 页';
+        return;
+      }
+
+      const totalPages = Math.ceil(alerts.length / pageSize);
+      const start = (alertPage - 1) * pageSize;
+      const end = start + pageSize;
+      const pageData = alerts.slice(start, end);
+
+      let html = '';
+      for (const alert of pageData) {
+        html += `
+          <tr>
+            <td>${formatTime(alert.start_time)}</td>
+            <td>${alert.sensor_col || '--'}</td>
+            <td><span class="alert-severity-badge ${alert.severity}">${alert.severity}</span></td>
+            <td>${formatPercent(alert.max_excess_ratio)}</td>
+            <td>${alert.event_count || 1}</td>
+          </tr>
+        `;
+      }
+      tbody.innerHTML = html;
+
+      prevBtn.disabled = alertPage <= 1;
+      nextBtn.disabled = alertPage >= totalPages;
+      pageInfo.textContent = `第 ${alertPage} 页 / 共 ${totalPages} 页`;
+    }
+
+    // 渲染工单表格
+    function renderWorkorderTable(summary) {
+      const tbody = document.getElementById('workorder-table-body');
+      const prevBtn = document.getElementById('workorder-prev');
+      const nextBtn = document.getElementById('workorder-next');
+      const pageInfo = document.getElementById('workorder-page-info');
+
+      if (!summary || summary.total === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-secondary);">暂无工单记录</td></tr>';
+        prevBtn.disabled = true;
+        nextBtn.disabled = true;
+        pageInfo.textContent = '第 1 页 / 共 1 页';
+        return;
+      }
+
+      // 从summary构建虚拟分页数据
+      const total = summary.total;
+      const completed = summary.completed || 0;
+      const pending = summary.pending || 0;
+      const failed = summary.failed || 0;
+      const totalPages = 1; // summary不包含详细工单数据，仅显示统计
+
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="2">总计: ${total}</td>
+          <td>成功: ${completed}</td>
+          <td>待处理: ${pending}</td>
+          <td>失败: ${failed}</td>
+          <td>--</td>
+        </tr>
+      `;
+
+      prevBtn.disabled = true;
+      nextBtn.disabled = true;
+      pageInfo.textContent = '共 1 页（汇总数据）';
+    }
+
+    // 加载数据
+    async function loadDeviceData(deviceId) {
+      hideError();
+
+      try {
+        // 并行加载设备详情、诊断和告警
+        const [device, diagnosis, alerts] = await Promise.all([
+          fetchDeviceDetail(deviceId),
+          fetchDiagnosis(deviceId).catch(() => ({})),
+          fetchAlerts(deviceId, 168).catch(() => [])
+        ]);
+
+        // 渲染基本信息
+        renderBasicInfo(device);
+
+        // 渲染诊断卡片
+        if (diagnosis && Object.keys(diagnosis).length > 0) {
+          renderDiagnosis(diagnosis);
+        }
+
+        // 渲染告警表格
+        renderAlertTable(alerts);
+        currentAlerts = alerts || []; // 保存用于图表标注
+
+        // 渲染工单汇总（从诊断报告）
+        if (diagnosis && diagnosis.workorder_summary) {
+          renderWorkorderTable(diagnosis.workorder_summary);
+        }
+
+        // 加载传感器图表
+        loadSensorChart(deviceId);
+
+      } catch (e) {
+        showError(`加载设备数据失败: ${e.message}`);
+      }
+    }
+
+    // 加载传感器图表
+    async function loadSensorChart(deviceId) {
+      try {
+        const features = await fetchDeviceFeatures(deviceId, currentTimeRange);
+        renderSensorChart(features);
+      } catch (e) {
+        console.error('加载传感器数据失败:', e);
+        renderSensorChart([]);
+      }
+    }
+
+    // 初始化时间范围选择器
+    function initTimeRangeSelector() {
+      const buttons = document.querySelectorAll('.time-range-btn');
+      buttons.forEach(btn => {
+        btn.addEventListener('click', function() {
+          buttons.forEach(b => b.classList.remove('active'));
+          this.classList.add('active');
+          currentTimeRange = parseInt(this.dataset.hours);
+          if (currentDeviceId) {
+            loadSensorChart(currentDeviceId);
+          }
+        });
+      });
+    }
+
+    // 初始化分页按钮
+    function initPagination() {
+      document.getElementById('alert-prev').addEventListener('click', () => {
+        if (alertPage > 1) {
+          alertPage--;
+          // 重新获取告警数据（简化处理，实际应传页码）
+          fetchAlerts(currentDeviceId, 168).then(alerts => renderAlertTable(alerts));
+        }
+      });
+
+      document.getElementById('alert-next').addEventListener('click', () => {
+        alertPage++;
+        fetchAlerts(currentDeviceId, 168).then(alerts => renderAlertTable(alerts));
+      });
+    }
+
+    // 初始化
+    document.addEventListener('DOMContentLoaded', function() {
+      currentDeviceId = getUrlParam('device_id');
+
+      if (!currentDeviceId) {
+        showError('未指定设备ID，请通过 ?device_id=XXX 访问');
+        document.getElementById('page-loading').style.display = 'none';
+        document.getElementById('main-content').style.display = 'block';
+        return;
+      }
+
+      // 初始化UI组件
+      initTimeRangeSelector();
+      initPagination();
+
+      // 加载数据
+      loadDeviceData(currentDeviceId).finally(() => {
+        document.getElementById('page-loading').style.display = 'none';
+        document.getElementById('main-content').style.display = 'block';
+      });
+    });
+  </script>
+</body>
+</html>

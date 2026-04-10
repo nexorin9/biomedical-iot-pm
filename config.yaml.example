@@ -1,0 +1,100 @@
+# 医疗设备IoT预测性维护预警系统 - 配置文件示例
+# 复制此文件为 config.yaml 并修改相应参数
+
+# Flask服务配置
+flask:
+  port: 8765
+  host: "0.0.0.0"
+  debug: false
+
+# 数据路径配置
+data:
+  equipment_path: "data/equipment_sample/equipment_ledger.csv"
+  sensor_path: "data/sensor_sample"
+  workorder_path: "data/workorder_sample/work_orders.csv"
+
+# SPC（统计过程控制）参数
+spc:
+  # 阈值规则检测参数
+  threshold_n_std: 3.0  # 标准差倍数，数值越小越敏感
+  baseline_window_days: 7  # 基线窗口天数
+
+  # CUSUM检测参数
+  cusum_drift: 0.5  # 漂移参数，每次迭代减去该值防止无限累积
+  cusum_threshold: 5.0  # 累积阈值，超过此值触发变点告警
+
+  # PELT变化点检测参数
+  pelt_min_size: 30  # 最小分段长度
+  pelt_penalty: null  # null表示使用BIC准则自动选择
+
+# 评分权重配置
+scoring:
+  weights:
+    failure: 0.4   # 故障概率权重（40%）
+    urgency: 0.3    # 维修紧迫度权重（30%）
+    impact: 0.3     # 临床影响权重（30%）
+
+  # 故障概率评分参数
+  failure:
+    trend_score_max: 0.4       # 趋势得分上限
+    event_score_max: 0.4       # 异常事件得分上限
+    overdue_penalty: 0.2       # 超期维保惩罚
+    history_penalty_threshold: 3  # 触发历史惩罚的故障次数
+    history_penalty_days: 180   # 历史惩罚统计天数
+
+  # 维修紧迫度评分参数
+  urgency:
+    # 超期比例 -> 分数映射
+    overdue_thresholds:
+      - ratio: 1.0
+        score: 0.0    # 未超期
+      - ratio: 1.2
+        score: 0.1    # 超期0-20%
+      - ratio: 1.5
+        score: 0.3    # 超期20-50%
+      - ratio: 2.0
+        score: 0.6    # 超期50-100%
+      - ratio: null
+        score: 1.0    # 超期100%以上
+
+  # 临床影响评分参数
+  impact:
+    device_factors:
+      麻醉机: 1.0    # 最高优先级
+      MRI: 0.9
+      CT: 0.8
+      腔镜: 0.7
+      超声: 0.5
+      DR: 0.4
+      监护仪: 0.3    # 最低优先级
+
+# 告警阈值配置
+thresholds:
+  temperature:
+    warn: 40   # 摄氏度警告阈值
+    crit: 45   # 摄氏度严重阈值
+  pressure:
+    warn: 102  # kPa警告阈值
+    crit: 103  # kPa严重阈值
+  power_draw:
+    warn_pct: 15   # 比基线高15%触发警告
+    crit_pct: 25    # 比基线高25%触发严重告警
+  vibration:
+    warn_mult: 3    # 基线的3倍触发警告
+    crit_mult: 5    # 基线的5倍触发严重告警
+
+# 特征提取参数
+feature:
+  window_hours: 60       # 滑动窗口大小（小时）
+  step_hours: 1         # 滑动步长（小时）
+  trend_window_size: 1440  # 趋势检测窗口大小（1440=1天）
+
+# 事件聚合参数
+event_aggregation:
+  gap_hours: 6      # 6小时内的连续异常合并为单一告警
+  same_device: true  # 只合并同一设备的异常
+
+# 实时数据接收配置
+realtime:
+  buffer_size: 1000            # 传感器数据缓冲区大小
+  flush_interval_seconds: 60   # 缓冲区刷新间隔（秒）

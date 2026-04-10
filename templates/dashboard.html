@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>设备监控总览 - 医疗设备IoT预测性维护预警系统</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <!-- 顶部导航栏 -->
+  <nav class="navbar">
+    <div class="navbar-content">
+      <a href="/" class="navbar-brand">
+        <span class="navbar-brand-icon">🏥</span>
+        <span>医疗设备IoT预测性维护系统</span>
+      </a>
+      <div class="navbar-links">
+        <a href="/" class="nav-link active">Dashboard</a>
+        <a href="/alerts" class="nav-link">告警管理</a>
+        <a href="/recommendations" class="nav-link">维护建议</a>
+        <a href="/devices" class="nav-link">设备列表</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- 主容器 -->
+  <div class="container">
+    <!-- 页面标题 -->
+    <div class="page-header">
+      <h1 class="page-title">设备监控总览</h1>
+      <p class="page-subtitle">实时监控医疗设备运行状态与告警情况</p>
+    </div>
+
+    <!-- 错误提示区域 -->
+    <div id="error-banner" class="error-banner" style="display: none;">
+      <span id="error-message"></span>
+    </div>
+
+    <!-- 告警统计卡片 -->
+    <div class="stats-grid" id="alert-cards">
+      <div class="alert-card critical">
+        <div class="alert-icon">🔴</div>
+        <div class="alert-content">
+          <div class="alert-label">严重告警 (Critical)</div>
+          <div class="alert-count" id="critical-count">--</div>
+        </div>
+      </div>
+      <div class="alert-card warning">
+        <div class="alert-icon">🟡</div>
+        <div class="alert-content">
+          <div class="alert-label">警告告警 (Warning)</div>
+          <div class="alert-count" id="warning-count">--</div>
+        </div>
+      </div>
+      <div class="alert-card info">
+        <div class="alert-icon">🔵</div>
+        <div class="alert-content">
+          <div class="alert-label">提示告警 (Info)</div>
+          <div class="alert-count" id="info-count">--</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 双列布局：图表 + 告警列表 -->
+    <div class="two-column-grid">
+      <!-- 设备状态分布图 -->
+      <div class="card">
+        <div class="card-title">📊 设备状态分布</div>
+        <div class="chart-container">
+          <canvas id="statusChart"></canvas>
+        </div>
+        <div class="refresh-indicator">
+          <span class="refresh-dot"></span>
+          <span>数据来源：/api/stats · 每分钟自动刷新</span>
+        </div>
+      </div>
+
+      <!-- 最近告警列表 -->
+      <div class="card">
+        <div class="card-title">🚨 最近告警 (24小时内)</div>
+        <div class="alert-list" id="recent-alerts">
+          <div class="loading">
+            <div class="loading-spinner"></div>
+            <span>加载中...</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 设备列表预览 -->
+    <div class="card">
+      <div class="card-title">🖥️ 设备列表预览</div>
+      <div class="device-list" id="device-list">
+        <div class="loading">
+          <div class="loading-spinner"></div>
+          <span>加载中...</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 全局变量
+    let statusChart = null;
+    const API_BASE = window.location.origin;
+    const REFRESH_INTERVAL = 60000; // 60秒
+
+    // 格式化时间
+    function formatTime(isoString) {
+      if (!isoString) return '--';
+      try {
+        const date = new Date(isoString);
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        const hours = String(date.getHours()).padStart(2, '0');
+        const mins = String(date.getMinutes()).padStart(2, '0');
+        return `${month}-${day} ${hours}:${mins}`;
+      } catch (e) {
+        return isoString;
+      }
+    }
+
+    // 格式化超标幅度
+    function formatExcess(ratio) {
+      if (ratio === null || ratio === undefined) return '--';
+      return `+${(ratio * 100).toFixed(1)}%`;
+    }
+
+    // 显示错误
+    function showError(message) {
+      const banner = document.getElementById('error-banner');
+      const msg = document.getElementById('error-message');
+      banner.style.display = 'block';
+      msg.textContent = message;
+    }
+
+    // 隐藏错误
+    function hideError() {
+      document.getElementById('error-banner').style.display = 'none';
+    }
+
+    // 获取统计数据
+    async function fetchStats() {
+      try {
+        const response = await fetch(`${API_BASE}/api/stats`);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        if (data.error) throw new Error(data.error);
+        return data.data;
+      } catch (e) {
+        console.error('获取统计数据失败:', e);
+        showError(`获取统计数据失败: ${e.message}。请确保Flask服务正在运行。`);
+        return null;
+      }
+    }
+
+    // 获取告警列表
+    async function fetchAlerts(hours = 24) {
+      try {
+        const response = await fetch(`${API_BASE}/api/alerts?hours=${hours}`);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        if (data.error) throw new Error(data.error);
+        return data.data || [];
+      } catch (e) {
+        console.error('获取告警列表失败:', e);
+        return [];
+      }
+    }
+
+    // 获取设备列表
+    async function fetchDevices() {
+      try {
+        const response = await fetch(`${API_BASE}/api/devices`);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        if (data.error) throw new Error(data.error);
+        return data.data || [];
+      } catch (e) {
+        console.error('获取设备列表失败:', e);
+        return [];
+      }
+    }
+
+    // 渲染告警统计卡片
+    function renderAlertCards(stats) {
+      if (!stats || !stats.active_alerts) return;
+
+      const alerts = stats.active_alerts;
+      document.getElementById('critical-count').textContent = alerts.critical ?? 0;
+      document.getElementById('warning-count').textContent = alerts.warning ?? 0;
+      document.getElementById('info-count').textContent = alerts.info ?? 0;
+    }
+
+    // 渲染设备状态饼图
+    function renderStatusChart(stats) {
+      if (!stats || !stats.device_status) return;
+
+      const ctx = document.getElementById('statusChart').getContext('2d');
+      const status = stats.device_status;
+
+      const chartData = {
+        labels: ['运行中 (Running)', '维护中 (Maintenance)', '空闲 (Idle)'],
+        datasets: [{
+          data: [status.running || 0, status.maintenance || 0, status.idle || 0],
+          backgroundColor: ['#43a047', '#fb8c00', '#9e9e9e'],
+          borderColor: ['#2e7d32', '#ef6c00', '#757575'],
+          borderWidth: 2,
+          hoverOffset: 8,
+        }]
+      };
+
+      const chartOptions = {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: {
+              padding: 20,
+              font: {
+                size: 13,
+                family: "'Microsoft YaHei', sans-serif"
+              },
+              usePointStyle: true,
+              pointStyle: 'circle'
+            }
+          },
+          tooltip: {
+            backgroundColor: 'rgba(33, 33, 33, 0.9)',
+            titleFont: { size: 14 },
+            bodyFont: { size: 13 },
+            padding: 12,
+            cornerRadius: 6,
+            callbacks: {
+              label: function(context) {
+                const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                const value = context.raw;
+                const pct = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
+                return ` ${context.label}: ${value} 台 (${pct}%)`;
+              }
+            }
+          }
+        }
+      };
+
+      if (statusChart) {
+        statusChart.data = chartData;
+        statusChart.update('none');
+      } else {
+        statusChart = new Chart(ctx, {
+          type: 'doughnut',
+          data: chartData,
+          options: chartOptions
+        });
+      }
+    }
+
+    // 渲染告警列表
+    function renderAlertList(alerts) {
+      const container = document.getElementById('recent-alerts');
+
+      if (!alerts || alerts.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-state-icon">✅</div>
+            <div class="empty-state-text">暂无告警记录</div>
+          </div>
+        `;
+        return;
+      }
+
+      // 只显示前10条
+      const displayAlerts = alerts.slice(0, 10);
+
+      let html = '';
+      for (const alert of displayAlerts) {
+        html += `
+          <div class="alert-list-item">
+            <span class="alert-severity-badge ${alert.severity}">${alert.severity || 'info'}</span>
+            <span class="alert-device-id">${alert.device_id || '--'}</span>
+            <span class="alert-sensor">${alert.sensor_col || '--'}</span>
+            <span class="alert-time">${formatTime(alert.start_time)}</span>
+            <span class="alert-excess">${formatExcess(alert.max_excess_ratio)}</span>
+          </div>
+        `;
+      }
+
+      if (alerts.length > 10) {
+        html += `
+          <div style="text-align: center; padding: 12px; color: var(--text-secondary); font-size: 13px;">
+            <a href="/alerts" style="color: var(--primary-color);">查看全部 ${alerts.length} 条告警 →</a>
+          </div>
+        `;
+      }
+
+      container.innerHTML = html;
+    }
+
+    // 渲染设备列表
+    function renderDeviceList(devices) {
+      const container = document.getElementById('device-list');
+
+      if (!devices || devices.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-state-icon">🖥️</div>
+            <div class="empty-state-text">暂无设备数据</div>
+          </div>
+        `;
+        return;
+      }
+
+      // 只显示前8条
+      const displayDevices = devices.slice(0, 8);
+
+      let html = '';
+      for (const device of displayDevices) {
+        html += `
+          <div class="device-list-item">
+            <span class="device-status-dot ${device.status || 'idle'}"></span>
+            <div class="device-info">
+              <div class="device-id">${device.device_id || '--'}</div>
+              <div class="device-type">${device.device_type || '--'}</div>
+            </div>
+            <span class="device-dept">${device.dept || '--'}</span>
+          </div>
+        `;
+      }
+
+      if (devices.length > 8) {
+        html += `
+          <div style="text-align: center; padding: 12px; color: var(--text-secondary); font-size: 13px;">
+            <a href="/devices" style="color: var(--primary-color);">查看全部 ${devices.length} 台设备 →</a>
+          </div>
+        `;
+      }
+
+      container.innerHTML = html;
+    }
+
+    // 加载所有数据
+    async function loadDashboardData() {
+      hideError();
+
+      const [stats, alerts, devices] = await Promise.all([
+        fetchStats(),
+        fetchAlerts(24),
+        fetchDevices()
+      ]);
+
+      if (stats) {
+        renderAlertCards(stats);
+        renderStatusChart(stats);
+      }
+
+      renderAlertList(alerts);
+      renderDeviceList(devices);
+    }
+
+    // 初始化
+    document.addEventListener('DOMContentLoaded', function() {
+      loadDashboardData();
+
+      // 每60秒自动刷新
+      setInterval(loadDashboardData, REFRESH_INTERVAL);
+    });
+  </script>
+</body>
+</html>

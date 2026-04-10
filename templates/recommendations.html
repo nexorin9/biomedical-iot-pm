@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>维护建议 - 医疗设备IoT预测性维护预警系统</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <style>
+    /* 页面特有样式 */
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+    }
+
+    .page-title {
+      font-size: 26px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+    }
+
+    .page-subtitle {
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+
+    /* 统计卡片 */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: var(--card-bg);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      padding: 20px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .stat-icon {
+      font-size: 36px;
+    }
+
+    .stat-card.high .stat-icon { color: var(--critical-color); }
+    .stat-card.medium .stat-icon { color: var(--warning-color); }
+    .stat-card.low .stat-icon { color: var(--success-color); }
+    .stat-card.total .stat-icon { color: var(--primary-color); }
+
+    .stat-content {
+      flex: 1;
+    }
+
+    .stat-label {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .stat-value {
+      font-size: 32px;
+      font-weight: 700;
+    }
+
+    .stat-card.high .stat-value { color: var(--critical-color); }
+    .stat-card.medium .stat-value { color: var(--warning-color); }
+    .stat-card.low .stat-value { color: var(--success-color); }
+    .stat-card.total .stat-value { color: var(--primary-color); }
+
+    /* 过滤器栏 */
+    .filter-bar {
+      background: var(--card-bg);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      padding: 16px 20px;
+      margin-bottom: 20px;
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .filter-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .filter-label {
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+
+    .filter-select {
+      padding: 8px 12px;
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      font-size: 14px;
+      background: var(--card-bg);
+      cursor: pointer;
+      min-width: 120px;
+    }
+
+    .filter-select:focus {
+      outline: none;
+      border-color: var(--primary-color);
+    }
+
+    /* 按钮样式 */
+    .btn {
+      padding: 8px 16px;
+      border: none;
+      border-radius: 4px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-primary {
+      background: var(--primary-color);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-dark);
+    }
+
+    .btn-secondary {
+      background: var(--bg-color);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--primary-color);
+      color: var(--primary-color);
+    }
+
+    .export-btn {
+      margin-left: auto;
+    }
+
+    /* 表格容器 */
+    .table-container {
+      background: var(--card-bg);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      padding: 20px;
+    }
+
+    .table-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .table-title {
+      font-size: 16px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .table-count {
+      font-size: 13px;
+      color: var(--text-secondary);
+      font-weight: normal;
+    }
+
+    /* 建议表格 */
+    .recommendation-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .recommendation-table th {
+      text-align: left;
+      padding: 12px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background-color: var(--bg-color);
+      border-bottom: 2px solid var(--border-color);
+      white-space: nowrap;
+    }
+
+    .recommendation-table td {
+      padding: 14px 10px;
+      font-size: 14px;
+      border-bottom: 1px solid var(--border-color);
+      vertical-align: middle;
+    }
+
+    .recommendation-table tbody tr:hover {
+      background-color: var(--bg-color);
+    }
+
+    /* 排名 */
+    .rank-cell {
+      font-weight: 700;
+      font-size: 16px;
+      color: var(--text-secondary);
+      text-align: center;
+      width: 50px;
+    }
+
+    .rank-cell.top1 { color: #ffd700; }
+    .rank-cell.top2 { color: #c0c0c0; }
+    .rank-cell.top3 { color: #cd7f32; }
+
+    /* 设备ID */
+    .device-link {
+      color: var(--primary-color);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .device-link:hover {
+      text-decoration: underline;
+    }
+
+    /* 优先级进度条 */
+    .priority-cell {
+      width: 120px;
+    }
+
+    .priority-bar-container {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .priority-bar {
+      flex: 1;
+      height: 8px;
+      background: var(--border-color);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .priority-bar-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.3s ease;
+    }
+
+    .priority-bar-fill.high { background: var(--critical-color); }
+    .priority-bar-fill.medium { background: var(--warning-color); }
+    .priority-bar-fill.low { background: var(--success-color); }
+
+    .priority-value {
+      font-weight: 600;
+      min-width: 32px;
+      text-align: right;
+    }
+
+    /* 风险等级徽章 */
+    .risk-badge {
+      padding: 4px 12px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      text-align: center;
+    }
+
+    .risk-badge.high {
+      background-color: var(--critical-bg);
+      color: var(--critical-color);
+    }
+
+    .risk-badge.medium {
+      background-color: var(--warning-bg);
+      color: var(--warning-color);
+    }
+
+    .risk-badge.low {
+      background-color: var(--success-bg);
+      color: var(--success-color);
+    }
+
+    /* 建议操作 */
+    .recommendation-text {
+      font-size: 13px;
+      color: var(--text-primary);
+      max-width: 200px;
+    }
+
+    .recommendation-text.high { color: var(--critical-color); font-weight: 600; }
+    .recommendation-text.medium { color: var(--warning-color); }
+    .recommendation-text.low { color: var(--success-color); }
+
+    /* 操作按钮 */
+    .action-btn {
+      padding: 6px 12px;
+      border: none;
+      border-radius: 4px;
+      font-size: 13px;
+      cursor: pointer;
+      background: var(--primary-color);
+      color: white;
+      transition: background 0.2s;
+    }
+
+    .action-btn:hover {
+      background: var(--primary-dark);
+    }
+
+    /* 评分详情 */
+    .score-details {
+      display: flex;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .score-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .score-item .label {
+      font-size: 10px;
+      text-transform: uppercase;
+    }
+
+    .score-item .value {
+      font-weight: 600;
+      font-size: 13px;
+    }
+
+    .score-item .value.high { color: var(--critical-color); }
+    .score-item .value.medium { color: var(--warning-color); }
+    .score-item .value.low { color: var(--success-color); }
+
+    /* 分页 */
+    .pagination {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border-color);
+    }
+
+    .pagination-info {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .pagination-buttons {
+      display: flex;
+      gap: 8px;
+    }
+
+    .pagination-btn {
+      padding: 6px 12px;
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      background: var(--card-bg);
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .pagination-btn:hover:not(:disabled) {
+      border-color: var(--primary-color);
+      color: var(--primary-color);
+    }
+
+    .pagination-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* 加载遮罩 */
+    .page-loading {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(255, 255, 255, 0.9);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+    }
+
+    .page-loading .loading-content {
+      text-align: center;
+    }
+
+    .page-loading .loading-spinner {
+      width: 48px;
+      height: 48px;
+      border: 4px solid var(--border-color);
+      border-top-color: var(--primary-color);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 16px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* 空状态 */
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+    }
+
+    .empty-state-icon {
+      font-size: 64px;
+      margin-bottom: 16px;
+      opacity: 0.5;
+    }
+
+    .empty-state-text {
+      font-size: 16px;
+      color: var(--text-secondary);
+    }
+
+    /* 响应式 */
+    @media (max-width: 1024px) {
+      .recommendation-table {
+        font-size: 13px;
+      }
+
+      .score-details {
+        flex-direction: column;
+        gap: 4px;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .filter-bar {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .filter-group {
+        width: 100%;
+      }
+
+      .export-btn {
+        margin-left: 0;
+        width: 100%;
+      }
+
+      .table-container {
+        overflow-x: auto;
+      }
+
+      .recommendation-table {
+        min-width: 800px;
+      }
+
+      .pagination {
+        flex-direction: column;
+        gap: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 顶部导航栏 -->
+  <nav class="navbar">
+    <div class="navbar-content">
+      <a href="/" class="navbar-brand">
+        <span class="navbar-brand-icon">🏥</span>
+        <span>医疗设备IoT预测性维护系统</span>
+      </a>
+      <div class="navbar-links">
+        <a href="/" class="nav-link">Dashboard</a>
+        <a href="/alerts" class="nav-link">告警管理</a>
+        <a href="/recommendations" class="nav-link active">维护建议</a>
+        <a href="/devices" class="nav-link">设备列表</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- 页面加载遮罩 -->
+  <div id="page-loading" class="page-loading">
+    <div class="loading-content">
+      <div class="loading-spinner"></div>
+      <div>加载维护建议中...</div>
+    </div>
+  </div>
+
+  <!-- 主容器 -->
+  <div class="container" id="main-content" style="display: none;">
+    <!-- 页面标题 -->
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">维护建议</h1>
+        <p class="page-subtitle">设备维护优先级清单，按故障风险和临床影响综合排序</p>
+      </div>
+      <button class="btn btn-primary export-btn" id="export-btn">
+        📥 导出CSV
+      </button>
+    </div>
+
+    <!-- 统计卡片 -->
+    <div class="stats-grid" id="stats-grid">
+      <div class="stat-card total">
+        <span class="stat-icon">📊</span>
+        <div class="stat-content">
+          <div class="stat-label">设备总数</div>
+          <div class="stat-value" id="stat-total">--</div>
+        </div>
+      </div>
+      <div class="stat-card high">
+        <span class="stat-icon">🔴</span>
+        <div class="stat-content">
+          <div class="stat-label">高优先级</div>
+          <div class="stat-value" id="stat-high">--</div>
+        </div>
+      </div>
+      <div class="stat-card medium">
+        <span class="stat-icon">🟡</span>
+        <div class="stat-content">
+          <div class="stat-label">中优先级</div>
+          <div class="stat-value" id="stat-medium">--</div>
+        </div>
+      </div>
+      <div class="stat-card low">
+        <span class="stat-icon">🟢</span>
+        <div class="stat-content">
+          <div class="stat-label">低优先级</div>
+          <div class="stat-value" id="stat-low">--</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 过滤器栏 -->
+    <div class="filter-bar">
+      <div class="filter-group">
+        <label class="filter-label">风险等级:</label>
+        <select class="filter-select" id="risk-filter">
+          <option value="">全部</option>
+          <option value="high">高风险</option>
+          <option value="medium">中风险</option>
+          <option value="low">低风险</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label class="filter-label">设备类型:</label>
+        <select class="filter-select" id="type-filter">
+          <option value="">全部</option>
+          <option value="CT">CT</option>
+          <option value="MRI">MRI</option>
+          <option value="超声">超声</option>
+          <option value="DR">DR</option>
+          <option value="腔镜">腔镜</option>
+          <option value="麻醉机">麻醉机</option>
+          <option value="监护仪">监护仪</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label class="filter-label">排序:</label>
+        <select class="filter-select" id="sort-filter">
+          <option value="priority">按优先级</option>
+          <option value="device_id">按设备ID</option>
+          <option value="device_type">按设备类型</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- 表格容器 -->
+    <div class="table-container">
+      <div class="table-header">
+        <div class="table-title">
+          📋 维护建议清单
+          <span class="table-count" id="table-count">(共 -- 条)</span>
+        </div>
+      </div>
+
+      <div id="table-wrapper">
+        <table class="recommendation-table">
+          <thead>
+            <tr>
+              <th>排名</th>
+              <th>设备ID</th>
+              <th>设备类型</th>
+              <th>优先级评分</th>
+              <th>风险等级</th>
+              <th>故障概率</th>
+              <th>紧迫度</th>
+              <th>临床影响</th>
+              <th>上次维保</th>
+              <th>建议操作</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="recommendation-table-body">
+            <tr>
+              <td colspan="11" class="loading">
+                <div class="loading" style="padding: 20px;">
+                  <div class="loading-spinner" style="width: 24px; height: 24px; border-width: 2px; margin: 0 auto;"></div>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 空状态 -->
+      <div class="empty-state" id="empty-state" style="display: none;">
+        <div class="empty-state-icon">📭</div>
+        <div class="empty-state-text">暂无维护建议</div>
+      </div>
+
+      <!-- 分页 -->
+      <div class="pagination" id="pagination" style="display: none;">
+        <div class="pagination-info" id="pagination-info">显示 1-10 条，共 -- 条</div>
+        <div class="pagination-buttons">
+          <button class="pagination-btn" id="prev-btn" disabled>上一页</button>
+          <button class="pagination-btn" id="next-btn" disabled>下一页</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 配置
+    const API_BASE = window.location.origin;
+    const PAGE_SIZE = 15;
+    let currentPage = 1;
+    let currentRisk = '';
+    let currentType = '';
+    let currentSort = 'priority';
+    let allRecommendations = [];
+    let filteredRecommendations = [];
+
+    // 工具函数
+    function formatDate(isoString) {
+      if (!isoString) return '--';
+      try {
+        const date = new Date(isoString);
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+      } catch (e) {
+        return isoString;
+      }
+    }
+
+    function formatPercent(value) {
+      if (value === null || value === undefined) return '--';
+      return `${(value * 100).toFixed(0)}%`;
+    }
+
+    function getRiskClass(riskLevel) {
+      if (!riskLevel) return '';
+      return riskLevel.toLowerCase();
+    }
+
+    function getRankClass(rank) {
+      if (rank === 1) return 'top1';
+      if (rank === 2) return 'top2';
+      if (rank === 3) return 'top3';
+      return '';
+    }
+
+    function getScoreClass(score) {
+      if (score >= 0.7) return 'high';
+      if (score >= 0.4) return 'medium';
+      return 'low';
+    }
+
+    function showError(message) {
+      alert('错误: ' + message);
+    }
+
+    // API请求
+    async function fetchAPI(url) {
+      try {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        if (data.error) throw new Error(data.error);
+        return data.data || data;
+      } catch (e) {
+        console.error('API请求失败:', url, e);
+        throw e;
+      }
+    }
+
+    async function fetchRecommendations() {
+      return fetchAPI(`${API_BASE}/api/recommendations`);
+    }
+
+    // 渲染统计
+    function renderStats(recommendations) {
+      const total = recommendations.length;
+      const high = recommendations.filter(r => r.risk_level === 'high').length;
+      const medium = recommendations.filter(r => r.risk_level === 'medium').length;
+      const low = recommendations.filter(r => r.risk_level === 'low').length;
+
+      document.getElementById('stat-total').textContent = total;
+      document.getElementById('stat-high').textContent = high;
+      document.getElementById('stat-medium').textContent = medium;
+      document.getElementById('stat-low').textContent = low;
+    }
+
+    // 应用过滤器
+    function applyFilters() {
+      filteredRecommendations = allRecommendations.filter(r => {
+        if (currentRisk && r.risk_level !== currentRisk) return false;
+        if (currentType && r.device_type !== currentType) return false;
+        return true;
+      });
+
+      // 排序
+      if (currentSort === 'priority') {
+        filteredRecommendations.sort((a, b) => (b.priority_score || 0) - (a.priority_score || 0));
+      } else if (currentSort === 'device_id') {
+        filteredRecommendations.sort((a, b) => (a.device_id || '').localeCompare(b.device_id || ''));
+      } else if (currentSort === 'device_type') {
+        filteredRecommendations.sort((a, b) => (a.device_type || '').localeCompare(b.device_type || ''));
+      }
+
+      currentPage = 1;
+      renderTable();
+    }
+
+    // 渲染表格
+    function renderTable() {
+      const tbody = document.getElementById('recommendation-table-body');
+      const emptyState = document.getElementById('empty-state');
+      const tableWrapper = document.getElementById('table-wrapper');
+      const pagination = document.getElementById('pagination');
+
+      if (!filteredRecommendations || filteredRecommendations.length === 0) {
+        tbody.innerHTML = '';
+        tableWrapper.style.display = 'none';
+        emptyState.style.display = 'block';
+        pagination.style.display = 'none';
+        document.getElementById('table-count').textContent = '(共 0 条)';
+        return;
+      }
+
+      tableWrapper.style.display = 'block';
+      emptyState.style.display = 'none';
+      pagination.style.display = 'flex';
+
+      // 分页
+      const totalPages = Math.ceil(filteredRecommendations.length / PAGE_SIZE);
+      const start = (currentPage - 1) * PAGE_SIZE;
+      const end = start + PAGE_SIZE;
+      const pageData = filteredRecommendations.slice(start, end);
+
+      // 更新分页信息
+      document.getElementById('table-count').textContent = `(共 ${filteredRecommendations.length} 条)`;
+      document.getElementById('pagination-info').textContent =
+        `显示 ${start + 1}-${Math.min(end, filteredRecommendations.length)} 条，共 ${filteredRecommendations.length} 条`;
+      document.getElementById('prev-btn').disabled = currentPage <= 1;
+      document.getElementById('next-btn').disabled = currentPage >= totalPages;
+
+      // 渲染行
+      let html = '';
+      pageData.forEach((rec, idx) => {
+        const rank = start + idx + 1;
+        const riskClass = getRiskClass(rec.risk_level);
+        const failureProb = rec.failure_prob || rec.failure_probability || 0;
+        const urgencyScore = rec.urgency_score || 0;
+        const impactScore = rec.impact_score || 0;
+
+        html += `
+          <tr>
+            <td class="rank-cell ${getRankClass(rank)}">${rank}</td>
+            <td><a href="/device/${rec.device_id}?device_id=${rec.device_id}" class="device-link">${rec.device_id}</a></td>
+            <td>${rec.device_type || '--'}</td>
+            <td class="priority-cell">
+              <div class="priority-bar-container">
+                <div class="priority-bar">
+                  <div class="priority-bar-fill ${riskClass}" style="width: ${rec.priority_score || 0}%"></div>
+                </div>
+                <span class="priority-value">${Math.round(rec.priority_score || 0)}</span>
+              </div>
+            </td>
+            <td><span class="risk-badge ${riskClass}">${rec.risk_level || '--'}</span></td>
+            <td>
+              <div class="score-item">
+                <span class="label">故障概率</span>
+                <span class="value ${getScoreClass(failureProb)}">${formatPercent(failureProb)}</span>
+              </div>
+            </td>
+            <td>
+              <div class="score-item">
+                <span class="label">紧迫度</span>
+                <span class="value ${getScoreClass(urgencyScore)}">${formatPercent(urgencyScore)}</span>
+              </div>
+            </td>
+            <td>
+              <div class="score-item">
+                <span class="label">临床影响</span>
+                <span class="value ${getScoreClass(impactScore)}">${formatPercent(impactScore)}</span>
+              </div>
+            </td>
+            <td>${formatDate(rec.last_maintenance_date)}</td>
+            <td>
+              <span class="recommendation-text ${riskClass}">${rec.recommendation || rec.action || getDefaultRecommendation(rec.risk_level)}</span>
+            </td>
+            <td>
+              <button class="action-btn" onclick="goToDevice('${rec.device_id}')">查看详情</button>
+            </td>
+          </tr>
+        `;
+      });
+
+      tbody.innerHTML = html;
+    }
+
+    // 获取默认建议
+    function getDefaultRecommendation(riskLevel) {
+      if (riskLevel === 'high') return '立即安排维护';
+      if (riskLevel === 'medium') return '本周内安排';
+      return '按周期安排';
+    }
+
+    // 跳转到设备详情
+    function goToDevice(deviceId) {
+      window.location.href = `/device/${deviceId}?device_id=${deviceId}`;
+    }
+
+    // 导出CSV
+    function exportCSV() {
+      if (!filteredRecommendations || filteredRecommendations.length === 0) {
+        alert('没有数据可导出');
+        return;
+      }
+
+      const headers = ['排名', '设备ID', '设备类型', '优先级评分', '风险等级', '故障概率', '紧迫度', '临床影响', '上次维保', '建议操作'];
+      const rows = filteredRecommendations.map((r, idx) => [
+        idx + 1,
+        r.device_id,
+        r.device_type || '',
+        Math.round(r.priority_score || 0),
+        r.risk_level || '',
+        formatPercent(r.failure_prob || r.failure_probability || 0),
+        formatPercent(r.urgency_score || 0),
+        formatPercent(r.impact_score || 0),
+        formatDate(r.last_maintenance_date),
+        r.recommendation || r.action || getDefaultRecommendation(r.risk_level)
+      ]);
+
+      const csvContent = [headers, ...rows]
+        .map(row => row.map(cell => `"${cell}"`).join(','))
+        .join('\n');
+
+      const BOM = '\uFEFF';
+      const blob = new Blob([BOM + csvContent], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      const url = URL.createObjectURL(blob);
+      link.setAttribute('href', url);
+      link.setAttribute('download', `maintenance_recommendations_${new Date().toISOString().slice(0,10)}.csv`);
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    // 加载数据
+    async function loadData() {
+      try {
+        allRecommendations = await fetchRecommendations();
+        applyFilters();
+        renderStats(allRecommendations);
+      } catch (e) {
+        showError('加载维护建议失败: ' + e.message);
+        document.getElementById('recommendation-table-body').innerHTML =
+          `<tr><td colspan="11" style="text-align: center; color: var(--critical-color);">加载失败: ${e.message}</td></tr>`;
+      }
+    }
+
+    // 初始化
+    document.addEventListener('DOMContentLoaded', function() {
+      // 绑定过滤器事件
+      document.getElementById('risk-filter').addEventListener('change', function() {
+        currentRisk = this.value;
+        applyFilters();
+      });
+
+      document.getElementById('type-filter').addEventListener('change', function() {
+        currentType = this.value;
+        applyFilters();
+      });
+
+      document.getElementById('sort-filter').addEventListener('change', function() {
+        currentSort = this.value;
+        applyFilters();
+      });
+
+      // 绑定导出按钮
+      document.getElementById('export-btn').addEventListener('click', exportCSV);
+
+      // 绑定分页按钮
+      document.getElementById('prev-btn').addEventListener('click', function() {
+        if (currentPage > 1) {
+          currentPage--;
+          renderTable();
+        }
+      });
+
+      document.getElementById('next-btn').addEventListener('click', function() {
+        const totalPages = Math.ceil(filteredRecommendations.length / PAGE_SIZE);
+        if (currentPage < totalPages) {
+          currentPage++;
+          renderTable();
+        }
+      });
+
+      // 加载数据
+      loadData().finally(() => {
+        document.getElementById('page-loading').style.display = 'none';
+        document.getElementById('main-content').style.display = 'block';
+      });
+    });
+  </script>
+</body>
+</html>

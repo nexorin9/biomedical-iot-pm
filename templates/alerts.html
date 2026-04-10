@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>告警管理 - 医疗设备IoT预测性维护预警系统</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <style>
+    /* 页面特有样式 */
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+    }
+
+    .page-title {
+      font-size: 26px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+    }
+
+    .page-subtitle {
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+
+    /* 过滤器栏 */
+    .filter-bar {
+      background: var(--card-bg);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      padding: 16px 20px;
+      margin-bottom: 20px;
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .filter-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .filter-label {
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+
+    .filter-select {
+      padding: 8px 12px;
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      font-size: 14px;
+      background: var(--card-bg);
+      cursor: pointer;
+      min-width: 120px;
+    }
+
+    .filter-select:focus {
+      outline: none;
+      border-color: var(--primary-color);
+    }
+
+    /* 按钮样式 */
+    .btn {
+      padding: 8px 16px;
+      border: none;
+      border-radius: 4px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-primary {
+      background: var(--primary-color);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-dark);
+    }
+
+    .btn-secondary {
+      background: var(--bg-color);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--primary-color);
+      color: var(--primary-color);
+    }
+
+    .export-btn {
+      margin-left: auto;
+    }
+
+    /* 统计摘要 */
+    .alert-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .stat-card {
+      background: var(--card-bg);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .stat-icon {
+      font-size: 32px;
+      opacity: 0.9;
+    }
+
+    .stat-card.critical .stat-icon { color: var(--critical-color); }
+    .stat-card.warning .stat-icon { color: var(--warning-color); }
+    .stat-card.info .stat-icon { color: var(--info-color); }
+    .stat-card.all .stat-icon { color: var(--primary-color); }
+
+    .stat-content {
+      flex: 1;
+    }
+
+    .stat-label {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .stat-value {
+      font-size: 28px;
+      font-weight: 700;
+    }
+
+    .stat-card.critical .stat-value { color: var(--critical-color); }
+    .stat-card.warning .stat-value { color: var(--warning-color); }
+    .stat-card.info .stat-value { color: var(--info-color); }
+    .stat-card.all .stat-value { color: var(--primary-color); }
+
+    /* 表格容器 */
+    .table-container {
+      background: var(--card-bg);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      padding: 20px;
+    }
+
+    .table-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .table-title {
+      font-size: 16px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .table-count {
+      font-size: 13px;
+      color: var(--text-secondary);
+      font-weight: normal;
+    }
+
+    /* 告警表格 */
+    .alert-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .alert-table th {
+      text-align: left;
+      padding: 12px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background-color: var(--bg-color);
+      border-bottom: 2px solid var(--border-color);
+      white-space: nowrap;
+    }
+
+    .alert-table td {
+      padding: 12px 10px;
+      font-size: 14px;
+      border-bottom: 1px solid var(--border-color);
+      vertical-align: middle;
+    }
+
+    .alert-table tbody tr {
+      cursor: pointer;
+      transition: background-color 0.2s;
+    }
+
+    .alert-table tbody tr:hover {
+      background-color: var(--bg-color);
+    }
+
+    .alert-table tr.expanded {
+      background-color: var(--info-bg);
+    }
+
+    .expand-icon {
+      display: inline-block;
+      width: 20px;
+      font-size: 12px;
+      transition: transform 0.2s;
+    }
+
+    .expand-icon.expanded {
+      transform: rotate(90deg);
+    }
+
+    /* 详情展开行 */
+    .detail-row {
+      display: none;
+    }
+
+    .detail-row.visible {
+      display: table-row;
+    }
+
+    .detail-row td {
+      padding: 0;
+      background-color: var(--info-bg);
+    }
+
+    .detail-content {
+      padding: 16px 20px 16px 40px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+    }
+
+    .detail-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .detail-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+    }
+
+    .detail-value {
+      font-size: 14px;
+      color: var(--text-primary);
+    }
+
+    /* 分页 */
+    .pagination {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border-color);
+    }
+
+    .pagination-info {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .pagination-buttons {
+      display: flex;
+      gap: 8px;
+    }
+
+    .pagination-btn {
+      padding: 6px 12px;
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      background: var(--card-bg);
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .pagination-btn:hover:not(:disabled) {
+      border-color: var(--primary-color);
+      color: var(--primary-color);
+    }
+
+    .pagination-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* 设备ID链接 */
+    .device-link {
+      color: var(--primary-color);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .device-link:hover {
+      text-decoration: underline;
+    }
+
+    /* 加载遮罩 */
+    .page-loading {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(255, 255, 255, 0.9);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+    }
+
+    .page-loading .loading-content {
+      text-align: center;
+    }
+
+    .page-loading .loading-spinner {
+      width: 48px;
+      height: 48px;
+      border: 4px solid var(--border-color);
+      border-top-color: var(--primary-color);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 16px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* 空状态 */
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+    }
+
+    .empty-state-icon {
+      font-size: 64px;
+      margin-bottom: 16px;
+      opacity: 0.5;
+    }
+
+    .empty-state-text {
+      font-size: 16px;
+      color: var(--text-secondary);
+    }
+
+    /* 响应式 */
+    @media (max-width: 768px) {
+      .filter-bar {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .filter-group {
+        width: 100%;
+      }
+
+      .filter-select {
+        flex: 1;
+      }
+
+      .export-btn {
+        margin-left: 0;
+        width: 100%;
+      }
+
+      .table-container {
+        overflow-x: auto;
+      }
+
+      .detail-content {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 顶部导航栏 -->
+  <nav class="navbar">
+    <div class="navbar-content">
+      <a href="/" class="navbar-brand">
+        <span class="navbar-brand-icon">🏥</span>
+        <span>医疗设备IoT预测性维护系统</span>
+      </a>
+      <div class="navbar-links">
+        <a href="/" class="nav-link">Dashboard</a>
+        <a href="/alerts" class="nav-link active">告警管理</a>
+        <a href="/recommendations" class="nav-link">维护建议</a>
+        <a href="/devices" class="nav-link">设备列表</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- 页面加载遮罩 -->
+  <div id="page-loading" class="page-loading">
+    <div class="loading-content">
+      <div class="loading-spinner"></div>
+      <div>加载告警数据中...</div>
+    </div>
+  </div>
+
+  <!-- 主容器 -->
+  <div class="container" id="main-content" style="display: none;">
+    <!-- 页面标题 -->
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">告警管理</h1>
+        <p class="page-subtitle">查看和管理所有设备告警记录</p>
+      </div>
+      <button class="btn btn-primary export-btn" id="export-btn">
+        📥 导出CSV
+      </button>
+    </div>
+
+    <!-- 过滤器栏 -->
+    <div class="filter-bar">
+      <div class="filter-group">
+        <label class="filter-label">严重等级:</label>
+        <select class="filter-select" id="severity-filter">
+          <option value="">全部</option>
+          <option value="critical">严重 (Critical)</option>
+          <option value="warning">警告 (Warning)</option>
+          <option value="info">提示 (Info)</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label class="filter-label">时间范围:</label>
+        <select class="filter-select" id="time-filter">
+          <option value="24">最近24小时</option>
+          <option value="168" selected>最近7天</option>
+          <option value="720">最近30天</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- 统计摘要 -->
+    <div class="alert-stats" id="alert-stats">
+      <div class="stat-card all">
+        <span class="stat-icon">📊</span>
+        <div class="stat-content">
+          <div class="stat-label">全部告警</div>
+          <div class="stat-value" id="stat-all">--</div>
+        </div>
+      </div>
+      <div class="stat-card critical">
+        <span class="stat-icon">🔴</span>
+        <div class="stat-content">
+          <div class="stat-label">严重告警</div>
+          <div class="stat-value" id="stat-critical">--</div>
+        </div>
+      </div>
+      <div class="stat-card warning">
+        <span class="stat-icon">🟡</span>
+        <div class="stat-content">
+          <div class="stat-label">警告告警</div>
+          <div class="stat-value" id="stat-warning">--</div>
+        </div>
+      </div>
+      <div class="stat-card info">
+        <span class="stat-icon">🔵</span>
+        <div class="stat-content">
+          <div class="stat-label">提示告警</div>
+          <div class="stat-value" id="stat-info">--</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 表格容器 -->
+    <div class="table-container">
+      <div class="table-header">
+        <div class="table-title">
+          📋 告警列表
+          <span class="table-count" id="table-count">(共 -- 条)</span>
+        </div>
+      </div>
+
+      <div id="alert-table-wrapper">
+        <table class="alert-table">
+          <thead>
+            <tr>
+              <th style="width: 30px;"></th>
+              <th>时间</th>
+              <th>设备ID</th>
+              <th>传感器</th>
+              <th>严重等级</th>
+              <th>超标幅度</th>
+              <th>持续时间</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="alert-table-body">
+            <tr>
+              <td colspan="8" class="loading">
+                <div class="loading" style="padding: 20px;">
+                  <div class="loading-spinner" style="width: 24px; height: 24px; border-width: 2px; margin: 0 auto;"></div>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 空状态 -->
+      <div class="empty-state" id="empty-state" style="display: none;">
+        <div class="empty-state-icon">📭</div>
+        <div class="empty-state-text">暂无告警记录</div>
+      </div>
+
+      <!-- 分页 -->
+      <div class="pagination" id="pagination" style="display: none;">
+        <div class="pagination-info" id="pagination-info">显示 1-10 条，共 -- 条</div>
+        <div class="pagination-buttons">
+          <button class="pagination-btn" id="prev-btn" disabled>上一页</button>
+          <button class="pagination-btn" id="next-btn" disabled>下一页</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 配置
+    const API_BASE = window.location.origin;
+    const PAGE_SIZE = 15;
+    let currentPage = 1;
+    let currentSeverity = '';
+    let currentHours = 168;
+    let allAlerts = [];
+    let expandedRows = new Set();
+
+    // 工具函数
+    function formatTime(isoString) {
+      if (!isoString) return '--';
+      try {
+        const date = new Date(isoString);
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        const hours = String(date.getHours()).padStart(2, '0');
+        const mins = String(date.getMinutes()).padStart(2, '0');
+        return `${month}-${day} ${hours}:${mins}`;
+      } catch (e) {
+        return isoString;
+      }
+    }
+
+    function formatDateTime(isoString) {
+      if (!isoString) return '--';
+      try {
+        const date = new Date(isoString);
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        const hours = String(date.getHours()).padStart(2, '0');
+        const mins = String(date.getMinutes()).padStart(2, '0');
+        return `${year}-${month}-${day} ${hours}:${mins}`;
+      } catch (e) {
+        return isoString;
+      }
+    }
+
+    function formatPercent(value) {
+      if (value === null || value === undefined) return '--';
+      return `${(value * 100).toFixed(1)}%`;
+    }
+
+    function getDurationText(startTime, endTime) {
+      if (!startTime) return '--';
+      const end = endTime ? new Date(endTime) : new Date();
+      const start = new Date(startTime);
+      const diffMs = end - start;
+      const diffMins = Math.floor(diffMs / 60000);
+      if (diffMins < 60) return `${diffMins} 分钟`;
+      const diffHours = Math.floor(diffMins / 60);
+      if (diffHours < 24) return `${diffHours} 小时`;
+      const diffDays = Math.floor(diffHours / 24);
+      return `${diffDays} 天 ${diffHours % 24} 小时`;
+    }
+
+    function showError(message) {
+      alert('错误: ' + message);
+    }
+
+    // API请求
+    async function fetchAPI(url) {
+      try {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        if (data.error) throw new Error(data.error);
+        return data.data || data;
+      } catch (e) {
+        console.error('API请求失败:', url, e);
+        throw e;
+      }
+    }
+
+    async function fetchAlerts(severity, hours) {
+      let url = `${API_BASE}/api/alerts?hours=${hours}`;
+      if (severity) {
+        url += `&severity=${severity}`;
+      }
+      return fetchAPI(url);
+    }
+
+    async function fetchAlertCountToday() {
+      return fetchAPI(`${API_BASE}/api/alerts/count`);
+    }
+
+    // 渲染统计
+    function renderStats(alerts) {
+      const total = alerts.length;
+      const critical = alerts.filter(a => a.severity === 'critical').length;
+      const warning = alerts.filter(a => a.severity === 'warning').length;
+      const info = alerts.filter(a => a.severity === 'info').length;
+
+      document.getElementById('stat-all').textContent = total;
+      document.getElementById('stat-critical').textContent = critical;
+      document.getElementById('stat-warning').textContent = warning;
+      document.getElementById('stat-info').textContent = info;
+    }
+
+    // 渲染表格
+    function renderTable(alerts) {
+      const tbody = document.getElementById('alert-table-body');
+      const emptyState = document.getElementById('empty-state');
+      const tableWrapper = document.getElementById('alert-table-wrapper');
+      const pagination = document.getElementById('pagination');
+
+      if (!alerts || alerts.length === 0) {
+        tbody.innerHTML = '';
+        tableWrapper.style.display = 'none';
+        emptyState.style.display = 'block';
+        pagination.style.display = 'none';
+        document.getElementById('table-count').textContent = '(共 0 条)';
+        return;
+      }
+
+      tableWrapper.style.display = 'block';
+      emptyState.style.display = 'none';
+      pagination.style.display = 'flex';
+
+      // 分页
+      const totalPages = Math.ceil(alerts.length / PAGE_SIZE);
+      const start = (currentPage - 1) * PAGE_SIZE;
+      const end = start + PAGE_SIZE;
+      const pageData = alerts.slice(start, end);
+
+      // 更新分页信息
+      document.getElementById('table-count').textContent = `(共 ${alerts.length} 条)`;
+      document.getElementById('pagination-info').textContent =
+        `显示 ${start + 1}-${Math.min(end, alerts.length)} 条，共 ${alerts.length} 条`;
+      document.getElementById('prev-btn').disabled = currentPage <= 1;
+      document.getElementById('next-btn').disabled = currentPage >= totalPages;
+
+      // 渲染行
+      let html = '';
+      pageData.forEach((alert, idx) => {
+        const globalIdx = start + idx;
+        const isExpanded = expandedRows.has(globalIdx);
+        const rowId = `alert-row-${globalIdx}`;
+        const detailId = `detail-row-${globalIdx}`;
+
+        html += `
+          <tr id="${rowId}" class="${isExpanded ? 'expanded' : ''}" onclick="toggleDetail(${globalIdx})">
+            <td><span class="expand-icon ${isExpanded ? 'expanded' : ''}">▶</span></td>
+            <td>${formatTime(alert.start_time)}</td>
+            <td><a href="/device/${alert.device_id}?device_id=${alert.device_id}" class="device-link" onclick="event.stopPropagation();">${alert.device_id}</a></td>
+            <td>${alert.sensor_col || '--'}</td>
+            <td><span class="alert-severity-badge ${alert.severity}">${alert.severity}</span></td>
+            <td style="color: var(--critical-color); font-weight: 600;">${formatPercent(alert.max_excess_ratio)}</td>
+            <td>${getDurationText(alert.start_time, alert.end_time)}</td>
+            <td>
+              <button class="btn btn-secondary" style="padding: 4px 8px; font-size: 12px;" onclick="event.stopPropagation(); goToDevice('${alert.device_id}')">查看设备</button>
+            </td>
+          </tr>
+          <tr id="${detailId}" class="detail-row ${isExpanded ? 'visible' : ''}">
+            <td colspan="8">
+              <div class="detail-content">
+                <div class="detail-item">
+                  <span class="detail-label">告警ID</span>
+                  <span class="detail-value">${alert.alert_id || alert.id || '--'}</span>
+                </div>
+                <div class="detail-item">
+                  <span class="detail-label">开始时间</span>
+                  <span class="detail-value">${formatDateTime(alert.start_time)}</span>
+                </div>
+                <div class="detail-item">
+                  <span class="detail-label">结束时间</span>
+                  <span class="detail-value">${alert.end_time ? formatDateTime(alert.end_time) : '进行中'}</span>
+                </div>
+                <div class="detail-item">
+                  <span class="detail-label">事件数量</span>
+                  <span class="detail-value">${alert.event_count || 1} 次</span>
+                </div>
+                <div class="detail-item">
+                  <span class="detail-label">超标幅度</span>
+                  <span class="detail-value" style="color: var(--critical-color); font-weight: 600;">${formatPercent(alert.max_excess_ratio)}</span>
+                </div>
+                <div class="detail-item">
+                  <span class="detail-label">关联设备</span>
+                  <span class="detail-value">${alert.device_id}</span>
+                </div>
+              </div>
+            </td>
+          </tr>
+        `;
+      });
+
+      tbody.innerHTML = html;
+    }
+
+    // 展开/收起详情
+    function toggleDetail(index) {
+      if (expandedRows.has(index)) {
+        expandedRows.delete(index);
+      } else {
+        expandedRows.add(index);
+      }
+
+      const row = document.getElementById(`alert-row-${index}`);
+      const detail = document.getElementById(`detail-row-${index}`);
+      const icon = row.querySelector('.expand-icon');
+
+      if (expandedRows.has(index)) {
+        row.classList.add('expanded');
+        detail.classList.add('visible');
+        icon.classList.add('expanded');
+      } else {
+        row.classList.remove('expanded');
+        detail.classList.remove('visible');
+        icon.classList.remove('expanded');
+      }
+    }
+
+    // 跳转到设备详情
+    function goToDevice(deviceId) {
+      window.location.href = `/device/${deviceId}?device_id=${deviceId}`;
+    }
+
+    // 导出CSV
+    function exportCSV() {
+      if (!allAlerts || allAlerts.length === 0) {
+        alert('没有数据可导出');
+        return;
+      }
+
+      const headers = ['时间', '设备ID', '传感器', '严重等级', '超标幅度', '开始时间', '结束时间', '事件数量'];
+      const rows = allAlerts.map(a => [
+        formatTime(a.start_time),
+        a.device_id,
+        a.sensor_col || '',
+        a.severity,
+        formatPercent(a.max_excess_ratio),
+        formatDateTime(a.start_time),
+        a.end_time ? formatDateTime(a.end_time) : '进行中',
+        a.event_count || 1
+      ]);
+
+      const csvContent = [headers, ...rows]
+        .map(row => row.map(cell => `"${cell}"`).join(','))
+        .join('\n');
+
+      const BOM = '\uFEFF';
+      const blob = new Blob([BOM + csvContent], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      const url = URL.createObjectURL(blob);
+      link.setAttribute('href', url);
+      link.setAttribute('download', `alerts_${new Date().toISOString().slice(0,10)}.csv`);
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    // 加载数据
+    async function loadData() {
+      try {
+        allAlerts = await fetchAlerts(currentSeverity, currentHours);
+        renderStats(allAlerts);
+        renderTable(allAlerts);
+      } catch (e) {
+        showError('加载告警数据失败: ' + e.message);
+        document.getElementById('alert-table-body').innerHTML =
+          `<tr><td colspan="8" style="text-align: center; color: var(--critical-color);">加载失败: ${e.message}</td></tr>`;
+      }
+    }
+
+    // 初始化
+    document.addEventListener('DOMContentLoaded', function() {
+      // 绑定过滤器事件
+      document.getElementById('severity-filter').addEventListener('change', function() {
+        currentSeverity = this.value;
+        currentPage = 1;
+        expandedRows.clear();
+        loadData();
+      });
+
+      document.getElementById('time-filter').addEventListener('change', function() {
+        currentHours = parseInt(this.value);
+        currentPage = 1;
+        expandedRows.clear();
+        loadData();
+      });
+
+      // 绑定导出按钮
+      document.getElementById('export-btn').addEventListener('click', exportCSV);
+
+      // 绑定分页按钮
+      document.getElementById('prev-btn').addEventListener('click', function() {
+        if (currentPage > 1) {
+          currentPage--;
+          expandedRows.clear();
+          renderTable(allAlerts);
+        }
+      });
+
+      document.getElementById('next-btn').addEventListener('click', function() {
+        const totalPages = Math.ceil(allAlerts.length / PAGE_SIZE);
+        if (currentPage < totalPages) {
+          currentPage++;
+          expandedRows.clear();
+          renderTable(allAlerts);
+        }
+      });
+
+      // 加载数据
+      loadData().finally(() => {
+        document.getElementById('page-loading').style.display = 'none';
+        document.getElementById('main-content').style.display = 'block';
+      });
+    });
+  </script>
+</body>
+</html>

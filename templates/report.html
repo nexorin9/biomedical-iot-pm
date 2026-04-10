@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>医疗设备维护报告 - {{ period_desc }}</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      font-size: 14px;
+      color: #333;
+      background: #f5f5f5;
+      padding: 20px;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      overflow: hidden;
+    }
+    .header {
+      background: linear-gradient(135deg, #1e88e5 0%, #1565c0 100%);
+      color: white;
+      padding: 30px;
+    }
+    .header h1 { font-size: 24px; margin-bottom: 8px; }
+    .header .hospital-name {
+      font-size: 16px;
+      opacity: 0.9;
+      margin-bottom: 4px;
+    }
+    .header .subtitle { opacity: 0.9; font-size: 14px; }
+    .header .meta { margin-top: 15px; font-size: 13px; opacity: 0.8; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1px;
+      background: #e0e0e0;
+    }
+    .stat-card { background: white; padding: 20px; text-align: center; }
+    .stat-card .value { font-size: 32px; font-weight: bold; color: #1e88e5; }
+    .stat-card .label { font-size: 13px; color: #666; margin-top: 5px; }
+    .stat-card.critical .value { color: #dc3545; }
+    .stat-card.warning .value { color: #ffc107; }
+    .section { padding: 25px 30px; border-bottom: 1px solid #eee; }
+    .section:last-child { border-bottom: none; }
+    .section h2 {
+      font-size: 18px;
+      color: #1e88e5;
+      margin-bottom: 15px;
+      padding-bottom: 8px;
+      border-bottom: 2px solid #1e88e5;
+      display: inline-block;
+    }
+    .risk-summary { display: flex; gap: 20px; margin-bottom: 20px; }
+    .risk-badge { padding: 8px 16px; border-radius: 4px; font-weight: bold; color: white; }
+    .risk-badge.high { background: #dc3545; }
+    .risk-badge.medium { background: #ffc107; color: #333; }
+    .risk-badge.low { background: #28a745; }
+    .chart-container {
+      max-width: 400px;
+      margin: 0 auto 20px;
+    }
+    table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 13px; }
+    th { background: #f8f9fa; padding: 12px 8px; text-align: left; font-weight: 600; border-bottom: 2px solid #dee2e6; }
+    td { padding: 10px 8px; border-bottom: 1px solid #eee; }
+    tr:hover { background: #f8f9fa; }
+    .footer {
+      background: #f8f9fa;
+      padding: 15px 30px;
+      text-align: center;
+      font-size: 12px;
+      color: #666;
+    }
+    .footer .system { color: #1e88e5; font-weight: 500; }
+    .empty-state { text-align: center; color: #999; padding: 40px; }
+    .priority-bar {
+      background: #e9ecef;
+      border-radius: 4px;
+      padding: 2px 8px;
+      display: inline-block;
+    }
+    .priority-bar .score { font-weight: bold; }
+    .badge {
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      color: white;
+      display: inline-block;
+    }
+    .badge.high { background: #dc3545; }
+    .badge.medium { background: #ffc107; color: #333; }
+    .badge.low { background: #28a745; }
+    .badge.critical { background: #dc3545; }
+    .badge.warning { background: #ffc107; color: #333; }
+    .badge.info { background: #17a2b8; }
+    .recommendation { color: #666; font-size: 12px; }
+    .two-column {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 768px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .two-column { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 报告头部 -->
+    <div class="header">
+      <div class="hospital-name">🏥 医院名称（占位符）</div>
+      <h1>医疗设备预测性维护报告</h1>
+      <div class="subtitle">{{ period_desc }}</div>
+      <div class="meta">
+        生成时间: {{ generated_at }} | 报告周期: {{ period_label }}
+      </div>
+    </div>
+
+    <!-- 统计摘要卡片 -->
+    <div class="stats">
+      <div class="stat-card">
+        <div class="value">{{ total_devices }}</div>
+        <div class="label">设备总数</div>
+      </div>
+      <div class="stat-card warning">
+        <div class="value">{{ active_alerts }}</div>
+        <div class="label">活跃告警</div>
+      </div>
+      <div class="stat-card critical">
+        <div class="value">{{ critical_alerts }}</div>
+        <div class="label">严重告警</div>
+      </div>
+      <div class="stat-card">
+        <div class="value">{{ high_priority_count }}</div>
+        <div class="label">高优先级建议</div>
+      </div>
+    </div>
+
+    <!-- 风险等级分布 -->
+    <div class="section">
+      <h2>📊 风险等级分布</h2>
+      <div class="risk-summary">
+        <div class="risk-badge high">高风险: {{ risk_distribution.high }} 台</div>
+        <div class="risk-badge medium">中风险: {{ risk_distribution.medium }} 台</div>
+        <div class="risk-badge low">低风险: {{ risk_distribution.low }} 台</div>
+      </div>
+      <div class="chart-container">
+        <canvas id="riskChart" width="300" height="300"></canvas>
+      </div>
+    </div>
+
+    <!-- 维护优先级清单 -->
+    <div class="section">
+      <h2>🔧 维护优先级清单 (Top 20)</h2>
+      {% if recommendations %}
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>设备ID</th>
+            <th>类型</th>
+            <th>优先级评分</th>
+            <th>风险等级</th>
+            <th>上次维保</th>
+            <th>建议操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for rec in recommendations %}
+          <tr>
+            <td>{{ loop.index }}</td>
+            <td><strong>{{ rec.device_id }}</strong></td>
+            <td>{{ rec.device_type }}</td>
+            <td>
+              <div class="priority-bar">
+                <span class="score" style="color: {% if rec.risk_level == 'high' %}#dc3545{% elif rec.risk_level == 'medium' %}#ffc107{% else %}#28a745{% endif %}">{{ rec.priority_score }}</span>/100
+              </div>
+            </td>
+            <td>
+              <span class="badge {{ rec.risk_level }}">{{ rec.risk_level|upper }}</span>
+            </td>
+            <td>{{ rec.last_maintenance_date or '-' }}</td>
+            <td><span class="recommendation" style="color: {% if rec.risk_level == 'high' %}#dc3545{% elif rec.risk_level == 'medium' %}#ffc107{% else %}#28a745{% endif %}">{{ rec.recommendation }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty-state">暂无维护建议数据</div>
+      {% endif %}
+    </div>
+
+    <!-- 告警汇总 -->
+    <div class="section">
+      <h2>🚨 告警汇总 (本周新增)</h2>
+      {% if alerts %}
+      <table>
+        <thead>
+          <tr>
+            <th>设备ID</th>
+            <th>传感器</th>
+            <th>严重等级</th>
+            <th>发生时间</th>
+            <th>事件数</th>
+            <th>超标幅度</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for alert in alerts %}
+          <tr>
+            <td><strong>{{ alert.device_id }}</strong></td>
+            <td>{{ alert.sensor_col or '-' }}</td>
+            <td>
+              <span class="badge {{ alert.severity }}">{{ alert.severity|upper if alert.severity else 'INFO' }}</span>
+            </td>
+            <td>{{ alert.start_time }}</td>
+            <td>{{ alert.event_count if alert.event_count else 1 }}</td>
+            <td>
+              {% if alert.max_excess_ratio %}
+              +{{ (alert.max_excess_ratio * 100)|round(1) }}%
+              {% else %}
+              -
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty-state">暂无告警数据</div>
+      {% endif %}
+    </div>
+
+    <!-- 页脚 -->
+    <div class="footer">
+      <span class="system">biomedical-iot-pm</span> 医疗设备IoT预测性维护预警系统 v1.0.0<br>
+      本报告由系统自动生成，仅供参考
+    </div>
+  </div>
+
+  <!-- Chart.js for risk distribution pie chart -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      var ctx = document.getElementById('riskChart').getContext('2d');
+      var riskData = {
+        labels: ['高风险', '中风险', '低风险'],
+        datasets: [{
+          data: [
+            {{ risk_distribution.high }},
+            {{ risk_distribution.medium }},
+            {{ risk_distribution.low }}
+          ],
+          backgroundColor: ['#dc3545', '#ffc107', '#28a745'],
+          borderColor: ['#c82333', '#e0a800', '#218838'],
+          borderWidth: 2
+        }]
+      };
+      var chartOptions = {
+        responsive: true,
+        maintainAspectRatio: true,
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: {
+              padding: 15,
+              font: { size: 13 },
+              usePointStyle: true,
+              pointStyle: 'circle'
+            }
+          },
+          tooltip: {
+            callbacks: {
+              label: function(context) {
+                var total = context.dataset.data.reduce(function(a, b) { return a + b; }, 0);
+                var value = context.raw;
+                var pct = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
+                return ' ' + context.label + ': ' + value + ' 台 (' + pct + '%)';
+              }
+            }
+          }
+        }
+      };
+      new Chart(ctx, {
+        type: 'doughnut',
+        data: riskData,
+        options: chartOptions
+      });
+    });
+  </script>
+</body>
+</html>

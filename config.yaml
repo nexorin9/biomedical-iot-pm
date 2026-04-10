@@ -1,0 +1,98 @@
+# 医疗设备IoT预测性维护预警系统配置文件
+
+# Flask服务配置
+flask:
+  port: 8765
+  host: "0.0.0.0"
+  debug: false
+
+# 数据路径配置
+data:
+  equipment_path: "data/equipment_sample/equipment_ledger.csv"
+  sensor_path: "data/sensor_sample"
+  workorder_path: "data/workorder_sample/work_orders.csv"
+
+# SPC（统计过程控制）参数
+spc:
+  # 阈值规则检测参数
+  threshold_n_std: 3.0
+  baseline_window_days: 7
+
+  # CUSUM检测参数
+  cusum_drift: 0.5
+  cusum_threshold: 5.0
+
+  # PELT变化点检测参数
+  pelt_min_size: 30
+  pelt_penalty: null  # null表示使用BIC准则自动选择
+
+# 评分权重配置
+scoring:
+  weights:
+    failure: 0.4
+    urgency: 0.3
+    impact: 0.3
+
+  # 故障概率评分参数
+  failure:
+    trend_score_max: 0.4
+    event_score_max: 0.4
+    overdue_penalty: 0.2
+    history_penalty_threshold: 3
+    history_penalty_days: 180
+
+  # 维修紧迫度评分参数
+  urgency:
+    overdue_thresholds:
+      - ratio: 1.0
+        score: 0.0
+      - ratio: 1.2
+        score: 0.1
+      - ratio: 1.5
+        score: 0.3
+      - ratio: 2.0
+        score: 0.6
+      - ratio: null
+        score: 1.0
+
+  # 临床影响评分参数
+  impact:
+    device_factors:
+      麻醉机: 1.0
+      MRI: 0.9
+      CT: 0.8
+      腔镜: 0.7
+      超声: 0.5
+      DR: 0.4
+      监护仪: 0.3
+
+# 告警阈值配置
+thresholds:
+  temperature:
+    warn: 40
+    crit: 45
+  pressure:
+    warn: 102
+    crit: 103
+  power_draw:
+    warn_pct: 15
+    crit_pct: 25
+  vibration:
+    warn_mult: 3
+    crit_mult: 5
+
+# 特征提取参数
+feature:
+  window_hours: 60
+  step_hours: 1
+  trend_window_size: 1440
+
+# 事件聚合参数
+event_aggregation:
+  gap_hours: 6
+  same_device: true
+
+# 实时数据接收配置
+realtime:
+  buffer_size: 1000
+  flush_interval_seconds: 60
